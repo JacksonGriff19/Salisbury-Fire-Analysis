@@ -1,0 +1,1539 @@
+---
+title: "2023_analysis_R"
+author: "Cameron_Vinson;Joey_Sanchez;Jackson_Griffin;An_Nguyen"
+date: "2025-02-20"
+output:
+  word_document: default
+  pdf_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set()
+```
+
+# This is the R version for the 2023 analysis on the FEMA and Frampton datasets. For additional steps and write-ups, please open the Python version. That is the Jupyter Notebook file in vs-code.
+
+### Libraries
+
+```{r}
+library(readr)
+library(dplyr)
+library(lubridate)
+library(data.table)
+
+```
+
+### Data was merged fron the Python version.
+
+```{r}
+SBY_PROP = read.csv("SBY_PROP.csv")
+```
+
+### Data Import
+
+```{r, echo = FALSE}
+SU_FEMA_Dataset <- read.csv("Simplified_SU_FEMA_Dataset.csv")
+
+analysis_dataset <- SU_FEMA_Dataset %>%
+  select(SUP_APP, SUP_PER, EMS_APP, EMS_PER, PROP_LOSS, CONT_LOSS, Total.Loss...., Time.to.extinguish.or.under.control..minutes., Response.Time..minutes., PER_COST, EMS_COST)
+
+setnames(analysis_dataset, "Time.to.extinguish.or.under.control..minutes.", "ExtinguishedTime")
+setnames(analysis_dataset, "Response.Time..minutes.", "ResponseTime")
+setnames(analysis_dataset, "Total.Loss....", "TotalLoss")
+
+#write.csv(SU_cost, "Desktop/DSCI490/Project/R/2023_FEMA_Analysis/SU_Cost.csv")
+```
+
+We imported the SU_FEMA_DATASET into R under a different name and extract 9 variables. The name of the dataset is *analysis_dataset* with only variables SUP_APP, SUP_PER, EMS_APP, EMS_PER, PROP_LOSS, CONT_LOSS, TotalLoss, ExtinguishedTime, ResponseTime, PER_COST, EMS_COST.
+
+### Standardized
+
+Since the values are different scale, we standardized the values to make it easier to interpret.
+
+```{r, echo = FALSE}
+analysis_dataset <- analysis_dataset %>% 
+  mutate(PROP_standardized = scale(PROP_LOSS),
+         CONT_standardized = scale(CONT_LOSS),
+         EXTINGUISH_standardized = scale(ExtinguishedTime),
+         RESPONSE_standardized = scale(ResponseTime),
+         TOTAL_standardized = scale(TotalLoss),
+         Cost_standardized = scale(PER_COST),
+         PERSONEL_standardized = scale(SUP_PER))
+
+```
+
+### Scatter Plot with Correlation Values
+
+```{r echo = FALSE}
+library(tidyverse)
+library(GGally)
+
+analysis_dataset %>% ggpairs(columns = c("PROP_LOSS", "CONT_LOSS", "TotalLoss", "ExtinguishedTime", "ResponseTime", "PER_COST", "SUP_PER"),nupper = list(continuous = wrap('cor', size = 8)))
+
+```
+
+### Linear Model between Property Loss and Time to extinguish
+
+```{r echo = FALSE}
+extinguish_vs_prop <- lm(PROP_standardized ~ EXTINGUISH_standardized, data = analysis_dataset)
+summary(extinguish_vs_prop)
+par(mfrow = c(2, 2))
+plot(extinguish_vs_prop)
+```
+
+With p-value \< 0.05, we can say that time to Extinguish has some effect on Property Loss variable. Particularly, for every standardized value, with one unit increase in time to Extinguish, it will increase Property Loss by 0.4129
+
+Number 28 looks like an outlier so we are going to remove that and see what it looks like
+
+```{r echo = FALSE}
+removed_28 <- analysis_dataset[-c(28), ]
+extinguish_vs_prop_28 <- lm(PROP_standardized ~ EXTINGUISH_standardized, data = removed_28)
+summary(extinguish_vs_prop_28)
+par(mfrow = c(2, 2))
+plot(extinguish_vs_prop_28)
+
+
+```
+
+So we think that removing #28 was the better choice for this \### Linear Model between Content Loss and Time to extinguish
+
+```{r echo = FALSE}
+extinguish_vs_cont <- lm(CONT_standardized ~ EXTINGUISH_standardized, data = analysis_dataset)
+summary(extinguish_vs_cont)
+par(mfrow = c(2, 2))
+plot(extinguish_vs_cont)
+
+```
+
+With p-value \< 0.05, we can say that time to Extinguish has some effect on Content Loss variable. Particularly, for every standardized value, with one unit increase in time to Extinguish, it will increase Content Loss by 0.7705 \### Linear Model between Total Loss and Time to extinguish
+
+Looks like #30 is an outlier so we are removing #30.
+
+```{r echo = FALSE}
+removed_30 <- analysis_dataset[-c(30), ]
+extinguish_vs_prop_30 <- lm(CONT_standardized ~ EXTINGUISH_standardized, data = removed_30)
+summary(extinguish_vs_prop_30)
+par(mfrow = c(2, 2))
+plot(extinguish_vs_prop_30)
+
+
+```
+
+### Linear Model between Total Loss and Response Time
+
+```{r echo = FALSE}
+extinguish_vs_total <- lm(TOTAL_standardized ~ EXTINGUISH_standardized, data = analysis_dataset)
+summary(extinguish_vs_total)
+par(mfrow = c(2, 2))
+plot(extinguish_vs_total)
+
+```
+
+With p-value \< 0.05, we can say that time to Extinguish has some effect on Total Loss variable. Particularly, for every standardized value, with one unit increase in time to Extinguish, it will increase Total Loss by 0.5152
+
+We are removing #28 and run model again. #28 is a high influence outlier
+
+```{r echo = FALSE}
+extinguish_vs_total_28 <- lm(TOTAL_standardized ~ EXTINGUISH_standardized, data = removed_28)
+summary(extinguish_vs_total_28)
+par(mfrow = c(2, 2))
+plot(extinguish_vs_total_28)
+
+```
+
+It shows that removing 28 gives better result
+
+### Linear Model between Property Loss and Response Time
+
+```{r echo = FALSE}
+response_vs_prop <- lm(PROP_standardized ~ RESPONSE_standardized, data = analysis_dataset)
+summary(response_vs_prop)
+par(mfrow = c(2, 2))
+plot(response_vs_prop)
+
+```
+
+With p-value \> 0.05, we can say that Response time has no effect on Property Loss variable.
+
+### Linear Model between Content Loss and Response Time
+
+```{r echo = FALSE}
+response_vs_cont <- lm(CONT_standardized ~ RESPONSE_standardized, data = analysis_dataset)
+summary(response_vs_cont)
+par(mfrow = c(2, 2))
+plot(response_vs_cont)
+
+```
+
+With p-value \> 0.05, we can say that Response time has no effect on Content Loss variable.
+
+### Linear Model between Total Loss and Response Time
+
+```{r echo = FALSE}
+response_vs_total <- lm(TOTAL_standardized ~ RESPONSE_standardized, data = analysis_dataset)
+summary(response_vs_total)
+par(mfrow = c(2, 2))
+plot(response_vs_total)
+
+```
+
+With p-value \> 0.05, we can say that Response time has no effect on Total Loss variable.
+
+### Linear Model between PER_COST versus Time to extinguish
+
+```{r echo = FALSE}
+extinguish_vs_per <- lm(Cost_standardized ~ EXTINGUISH_standardized, data = analysis_dataset)
+summary(extinguish_vs_per)
+par(mfrow = c(2, 2))
+plot(extinguish_vs_per)
+
+aic_value <- AIC(extinguish_vs_per)
+
+```
+
+With p-value \< 0.05, we can say that time to Extinguish has some effect on the personnel's cost that were there to extinguish the fire . Particularly, for every standardized value, with one unit increase in time to Extinguish, it will increase personnel cost by 0.9836
+
+### Linear Model between PER_COST versus Response Time
+
+```{r echo = FALSE}
+response_vs_per <- lm(Cost_standardized ~ RESPONSE_standardized, data = analysis_dataset)
+summary(response_vs_per)
+par(mfrow = c(2, 2))
+plot(response_vs_per)
+
+```
+
+With p-value \> 0.05, we can say that Response time has no effect on Cost of Personnel variable.
+
+### Linear Model between SUP_PER versus Time to extinguish
+
+```{r echo = FALSE}
+extinguish_vs_sup <- lm(SUP_PER ~ ExtinguishedTime, data = analysis_dataset)
+summary(extinguish_vs_sup)
+par(mfrow = c(2, 2))
+plot(extinguish_vs_sup)
+
+```
+
+With p-value \> 0.05,we can say that Extinguish time has no effect on the amount of personnel.
+
+### Linear Model between SUP_PER versus Response Time
+
+```{r echo = FALSE}
+response_vs_sup <- lm(SUP_PER ~ ResponseTime, data = analysis_dataset)
+summary(response_vs_sup)
+par(mfrow = c(2, 2))
+plot(response_vs_sup)
+
+
+```
+
+With p-value \> 0.05,we can say that Response time has no effect on the amount of personnel
+
+# Three District Analysis
+
+## District 1 - C++ameron
+
+```{r}
+
+district1 = SBY_PROP[SBY_PROP$DISTRICT == "1O" | SBY_PROP$DISTRICT == "1I",]
+
+district1
+```
+
+```{r}
+
+subset(district1, select = c("DISTRICT", "PROP_LOSS", "CONT_LOSS", "INC_TYPE", "AID", "ACT_TAK1"))
+```
+
+My analysis write-up is in the Python Version. Here, the index starts at 1 whereas in Python, the index starts at 2.
+
+## District 2 - Jackson
+
+```{r}
+
+district2 = SBY_PROP[SBY_PROP$DISTRICT == "2O" | SBY_PROP$DISTRICT == "2I",]
+
+district2
+```
+
+```{r}
+
+subset(district2, select = c("DISTRICT", "PROP_LOSS", "CONT_LOSS", "INC_TYPE", "AID", "ACT_TAK1"))
+```
+
+## District 3 - An
+
+```{r}
+
+district16 = SBY_PROP[SBY_PROP$DISTRICT == "16",]
+
+district16
+```
+
+```{r}
+
+subset(district16, select = c("DISTRICT", "PROP_LOSS", "CONT_LOSS", "INC_TYPE", "AID", "ACT_TAK1"))
+```
+
+# Four District Analysis (stat_code)
+
+## Simplified Dataset
+
+```{r}
+
+simplified_data <- read.csv("Simplified_SU_FEMA_Dataset.csv")
+```
+
+## Municipal District
+
+```{r}
+
+SM1 <- simplified_data[simplified_data$stat_code == "SM1",]
+
+SM1Scaled <- SM1
+
+SM1Scaled$PROP_LOSS <- scale(SM1$PROP_LOSS)
+SM1Scaled$CONT_LOSS <- scale(SM1$CONT_LOSS)
+SM1Scaled$Total.Loss.... <- scale(SM1$Total.Loss....)
+SM1Scaled$Time.to.extinguish.or.under.control..minutes. <- scale(SM1$Time.to.extinguish.or.under.control..minutes.)
+SM1Scaled$Response.Time..minutes. <- scale(SM1$Response.Time..minutes.)
+SM1Scaled$PER_COST <- scale(SM1$PER_COST)
+SM1Scaled$SUP_PER <- scale(SM1$SUP_PER)
+
+
+```
+
+### Property Loss vs Time to Extinguish
+
+```{r}
+
+SM1Model1 <- lm(SM1Scaled$PROP_LOSS ~ SM1Scaled$Time.to.extinguish.or.under.control..minutes.)
+
+summary(SM1Model1)
+
+anova(SM1Model1)
+
+# Extract coefficients
+betas <- coef(SM1Model1)
+
+# Means and SDs
+y_mean <- mean(SM1$PROP_LOSS)
+y_sd   <- sd(SM1$PROP_LOSS)
+x1_mean <- mean(SM1$Time.to.extinguish.or.under.control..minutes.)
+x1_sd   <- sd(SM1$Time.to.extinguish.or.under.control..minutes.)
+
+# Unscale coefficients
+beta1_unscaled <- betas["SM1Scaled$Time.to.extinguish.or.under.control..minutes."] * (y_sd / x1_sd)
+
+# Intercept
+intercept_unscaled <- y_mean - beta1_unscaled * x1_mean
+
+beta1_unscaled
+intercept_unscaled
+
+plot(SM1Scaled$Time.to.extinguish.or.under.control..minutes., SM1Scaled$PROP_LOSS, main = "Extinguish Time vs. Property Loss Municipal District", xlab = "Extinguish Time", ylab = "Property Loss", col = "blue", pch = 19)
+
+par(mfrow = c(2, 2))
+
+plot(SM1Model1)
+
+#plot(SM1Scaled$PROP_LOSS ~ SM1Scaled$Time.to.extinguish.or.under.control..minutes.)
+```
+
+The time to extinguish is significant with the property loss. The coefficient is 0.3834. This means that for every standard deviation increase, the property loss goes up 0.3834 standard deviations for the municipal district. The analysis of variance looks good. The relationship is not linear for the residuals vs fitted. Only 5 points are far from the QQ plot line. The data is approximately normal. Scale location is inconsistent meaning that there is no standard variance in the data. Row 17 is a high-leverage point.
+
+```{r}
+
+SM1Scaled_1 <- SM1Scaled[-17,]
+
+SM1Model1Transformed <- lm(SM1Scaled_1$PROP_LOSS ~ log(SM1Scaled_1$Time.to.extinguish.or.under.control..minutes. + 3))
+
+summary(SM1Model1Transformed)
+
+anova(SM1Model1Transformed)
+
+par(mfrow = c(2, 2))
+
+plot(SM1Model1Transformed)
+```
+
+I did a log transformation plus 2 in order to avoid the zeroes and made the plots more linear. This increased the R^2^ and adjusted R^2^. The data is not linear. The data is approximately normal.
+
+```{r}
+
+par(mfrow = c(3, 3))
+
+hist(SM1Scaled$Time.to.extinguish.or.under.control..minutes.)
+hist(SM1Scaled$Response.Time..minutes.)
+hist(SM1Scaled$PROP_LOSS)
+hist(SM1Scaled$CONT_LOSS)
+hist(SM1Scaled$Total.Loss....)
+hist(SM1Scaled$PER_COST)
+hist(SM1Scaled$SUP_PER)
+```
+
+Most variables are right-skewed. SUP_PER and Response time are the only exceptions.
+
+### Property Loss vs Response Time
+
+```{r}
+
+SM1Model2 <- lm(SM1Scaled$PROP_LOSS ~ SM1Scaled$Response.Time..minutes.)
+
+summary(SM1Model2)
+
+anova(SM1Model2)
+
+# Extract coefficients
+betas <- coef(SM1Model2)
+
+# Means and SDs
+y_mean <- mean(SM1$PROP_LOSS)
+y_sd   <- sd(SM1$PROP_LOSS)
+x1_mean <- mean(SM1$Response.Time..minutes.)
+x1_sd   <- sd(SM1$Response.Time..minutes.)
+
+# Unscale coefficients
+beta1_unscaled <- betas["SM1Scaled$Response.Time..minutes."] * (y_sd / x1_sd)
+
+# Intercept
+intercept_unscaled <- y_mean - beta1_unscaled * x1_mean
+
+beta1_unscaled
+intercept_unscaled
+
+plot(SM1Scaled$Response.Time..minutes., SM1Scaled$PROP_LOSS, main = "Response Time vs. Property Loss Municipal District", xlab = "Response Time", ylab = "Property Loss", col = "blue", pch = 19)
+
+par(mfrow = c(2, 2))
+
+plot(SM1Model2)
+```
+
+The response time is not significant with the property loss. For each standard deviation increase in the response time, the standard deviation decreases for the property loss by 0.2818. The data appears approximately linear. The data is not approximately normal. The data is approximately has standard variance. There are no high leverage points. No transformations will be done.
+
+### Property Loss vs Both
+
+```{r}
+
+SM1Model3 <- lm(SM1Scaled$PROP_LOSS ~ SM1Scaled$Time.to.extinguish.or.under.control..minutes. + SM1Scaled$Response.Time..minutes.)
+
+summary(SM1Model3)
+
+anova(SM1Model3)
+
+par(mfrow = c(2, 2))
+
+plot(SM1Model3)
+```
+
+Like , the extinguish time is significant to the property loss, but the response time is not significant to the property loss. Every increased standard deviation for the extinguish time increases the standard deviation for property loss by 0.4016. Every increased standard deviation for the response time decreases the standard deviation for property loss by 0.3056. For the plots, it appears to be similar results for when only extinguish time was compared.
+
+```{r}
+
+SM1Model2Transformed <- lm(SM1Scaled_1$PROP_LOSS ~ log(SM1Scaled_1$Time.to.extinguish.or.under.control..minutes. + 2) + log(SM1Scaled_1$Response.Time..minutes. + 2))
+
+summary(SM1Model2Transformed)
+
+anova(SM1Model2Transformed)
+
+par(mfrow = c(2, 2))
+
+plot(SM1Model2Transformed)
+```
+
+Log plus 3 transformation to both features appears to improve the linearity but still not linear.
+
+### Content Loss vs Extinguish Time
+
+```{r}
+
+SM1Model4 <- lm(SM1Scaled$CONT_LOSS ~ SM1Scaled$Time.to.extinguish.or.under.control..minutes.)
+
+summary(SM1Model4)
+
+anova(SM1Model4)
+
+# Extract coefficients
+betas <- coef(SM1Model4)
+
+# Means and SDs
+y_mean <- mean(SM1$CONT_LOSS)
+y_sd   <- sd(SM1$CONT_LOSS)
+x1_mean <- mean(SM1$Time.to.extinguish.or.under.control..minutes.)
+x1_sd   <- sd(SM1$Time.to.extinguish.or.under.control..minutes.)
+
+# Unscale coefficients
+beta1_unscaled <- betas["SM1Scaled$Time.to.extinguish.or.under.control..minutes."] * (y_sd / x1_sd)
+
+# Intercept
+intercept_unscaled <- y_mean - beta1_unscaled * x1_mean
+
+beta1_unscaled
+intercept_unscaled
+
+plot(SM1Scaled$Time.to.extinguish.or.under.control..minutes., SM1Scaled$CONT_LOSS, main = "Extinguish Time vs. Content Loss Municipal District", xlab = "Extinguish Time", ylab = "Content Loss", col = "blue", pch = 19)
+
+par(mfrow = c(2, 2))
+
+plot(SM1Model4)
+```
+
+Extinguish time is significant with content loss. Every increased standard deviation for the extinguish time increases the content loss by 0.8007 deviations. The data is non linear, no standard variance, and not normal.
+
+### Content Loss vs Response Time
+
+```{r}
+
+SM1Model5 <- lm(SM1Scaled$CONT_LOSS ~ SM1Scaled$Response.Time..minutes.)
+
+summary(SM1Model5)
+
+anova(SM1Model5)
+
+# Extract coefficients
+betas <- coef(SM1Model5)
+
+# Means and SDs
+y_mean <- mean(SM1$CONT_LOSS)
+y_sd   <- sd(SM1$CONT_LOSS)
+x1_mean <- mean(SM1$Response.Time..minutes.)
+x1_sd   <- sd(SM1$Response.Time..minutes.)
+
+# Unscale coefficients
+beta1_unscaled <- betas["SM1Scaled$Response.Time..minutes."] * (y_sd / x1_sd)
+
+# Intercept
+intercept_unscaled <- y_mean - beta1_unscaled * x1_mean
+
+beta1_unscaled
+intercept_unscaled
+
+plot(SM1Scaled$Response.Time..minutes., SM1Scaled$CONT_LOSS, main = "Response Time vs. Content Loss Municipal District", xlab = "Response Time", ylab = "Content Loss", col = "blue", pch = 19)
+
+par(mfrow = c(2, 2))
+
+plot(SM1Model5)
+```
+
+Response time is not significant with response time. An increased standard deviation in the response time decreases the content loss by 0.08175 standard deviations. The data is not linear and not normal, but the data has approximate standard variance.
+
+### Content Loss vs Both
+
+```{r}
+
+SM1Model6 <- lm(SM1Scaled$CONT_LOSS ~ SM1Scaled$Time.to.extinguish.or.under.control..minutes. + SM1Scaled$Response.Time..minutes.)
+
+summary(SM1Model6)
+
+anova(SM1Model6)
+
+par(mfrow = c(2, 2))
+
+plot(SM1Model6)
+```
+
+Extinguish time is significant with content loss. Response time is not significant with content loss. Every increased standard deviation for extinguish time increases the content loss by 0.8084 standard deviations. Every increased standard deviation for response time decreases the content loss by 0.1297 standard deviations. The data is not linear, not normal, and has no standard variance.
+
+### Total Loss vs Extinguish Time
+
+```{r}
+
+SM1Model7 <- lm(SM1Scaled$Total.Loss.... ~ SM1Scaled$Time.to.extinguish.or.under.control..minutes.)
+
+summary(SM1Model7)
+
+anova(SM1Model7)
+
+# Extract coefficients
+betas <- coef(SM1Model7)
+
+# Means and SDs
+y_mean <- mean(SM1$Total.Loss....)
+y_sd   <- sd(SM1$Total.Loss....)
+x1_mean <- mean(SM1$Time.to.extinguish.or.under.control..minutes.)
+x1_sd   <- sd(SM1$Time.to.extinguish.or.under.control..minutes.)
+
+# Unscale coefficients
+beta1_unscaled <- betas["SM1Scaled$Time.to.extinguish.or.under.control..minutes."] * (y_sd / x1_sd)
+
+# Intercept
+intercept_unscaled <- y_mean - beta1_unscaled * x1_mean
+
+beta1_unscaled
+intercept_unscaled
+
+plot(SM1Scaled$Time.to.extinguish.or.under.control..minutes., SM1Scaled$Total.Loss...., main = "Extinguish Time vs. Total Loss Municipal District", xlab = "Extinguish Time", ylab = "Total Loss", col = "blue", pch = 19)
+
+par(mfrow = c(2, 2))
+
+plot(SM1Model7)
+```
+
+The extinguish time is significant with the total loss. Every standard deviation increase for the extinguish time increases the total loss by 0.4969 standard deviations. The data is not linear, not normal, and has no standard variance.
+
+### Total Loss vs Response Time
+
+```{r}
+
+SM1Model8 <- lm(SM1Scaled$Total.Loss.... ~ SM1Scaled$Response.Time..minutes.)
+
+summary(SM1Model8)
+
+anova(SM1Model8)
+
+# Extract coefficients
+betas <- coef(SM1Model8)
+
+# Means and SDs
+y_mean <- mean(SM1$Total.Loss....)
+y_sd   <- sd(SM1$Total.Loss....)
+x1_mean <- mean(SM1$Response.Time..minutes.)
+x1_sd   <- sd(SM1$Response.Time..minutes.)
+
+# Unscale coefficients
+beta1_unscaled <- betas["SM1Scaled$Response.Time..minutes."] * (y_sd / x1_sd)
+
+# Intercept
+intercept_unscaled <- y_mean - beta1_unscaled * x1_mean
+
+beta1_unscaled
+intercept_unscaled
+
+plot(SM1Scaled$Response.Time..minutes., SM1Scaled$Total.Loss...., main = "Response Time vs. Total Loss Municipal District", xlab = "Response Time", ylab = "Total Loss", col = "blue", pch = 19)
+
+par(mfrow = c(2, 2))
+
+plot(SM1Model8)
+```
+
+Response time is not significant with total loss. Every standard deviation increase for the response time decreases the total loss by 0.2558 standard deviations. The data is close to linear, has standard variance, and not normal.
+
+### Total Loss vs Both
+
+```{r}
+
+SM1Model9 <- lm(SM1Scaled$Total.Loss.... ~ SM1Scaled$Time.to.extinguish.or.under.control..minutes. + SM1Scaled$Response.Time..minutes.)
+
+summary(SM1Model9)
+
+anova(SM1Model9)
+
+par(mfrow = c(2, 2))
+
+plot(SM1Model9)
+```
+
+The extinguish time is significant with the total loss, but the response time is not significant. Every standard deviation increase for the extinguish time increases the total loss by 0.5138 standard deviations. Every standard deviation increase for the response time decreases the total loss by 0.2863 standard deviations. The data is not linear, not normal, and no standard variance.
+
+### Personnel Cost vs Extinguish Time
+
+```{r}
+
+SM1Model10 <- lm(SM1Scaled$PER_COST ~ SM1Scaled$Time.to.extinguish.or.under.control..minutes.)
+
+summary(SM1Model10)
+
+anova(SM1Model10)
+
+# Extract coefficients
+betas <- coef(SM1Model10)
+
+# Means and SDs
+y_mean <- mean(SM1$PER_COST)
+y_sd   <- sd(SM1$PER_COST)
+x1_mean <- mean(SM1$Time.to.extinguish.or.under.control..minutes.)
+x1_sd   <- sd(SM1$Time.to.extinguish.or.under.control..minutes.)
+
+# Unscale coefficients
+beta1_unscaled <- betas["SM1Scaled$Time.to.extinguish.or.under.control..minutes."] * (y_sd / x1_sd)
+
+# Intercept
+intercept_unscaled <- y_mean - beta1_unscaled * x1_mean
+
+beta1_unscaled
+intercept_unscaled
+
+plot(SM1Scaled$Time.to.extinguish.or.under.control..minutes., SM1Scaled$PER_COST, main = "Extinguish Time vs. Personnel Cost Municipal District", xlab = "Extinguish Time", ylab = "Personnel Cost", col = "blue", pch = 19)
+
+par(mfrow = c(2, 2))
+
+plot(SM1Model10)
+```
+
+\_
+
+### Personnel Cost vs Response Time
+
+```{r}
+
+SM1Model11 <- lm(SM1Scaled$PER_COST ~ SM1Scaled$Response.Time..minutes.)
+
+summary(SM1Model11)
+
+anova(SM1Model11)
+
+# Extract coefficients
+betas <- coef(SM1Model11)
+
+# Means and SDs
+y_mean <- mean(SM1$PER_COST)
+y_sd   <- sd(SM1$PER_COST)
+x1_mean <- mean(SM1$Response.Time..minutes.)
+x1_sd   <- sd(SM1$Response.Time..minutes.)
+
+# Unscale coefficients
+beta1_unscaled <- betas["SM1Scaled$Response.Time..minutes."] * (y_sd / x1_sd)
+
+# Intercept
+intercept_unscaled <- y_mean - beta1_unscaled * x1_mean
+
+beta1_unscaled
+intercept_unscaled
+
+plot(SM1Scaled$Response.Time..minutes., SM1Scaled$PER_COST, main = "Response Time vs. Personnel Cost Municipal District", xlab = "Response Time", ylab = "Personnel Cost", col = "blue", pch = 19)
+
+par(mfrow = c(2, 2))
+
+plot(SM1Model11)
+```
+
+\_
+
+### Personnel Cost vs Both
+
+```{r}
+
+SM1Model12 <- lm(SM1Scaled$PER_COST ~ SM1Scaled$Time.to.extinguish.or.under.control..minutes. + SM1Scaled$Response.Time..minutes.)
+
+summary(SM1Model12)
+
+anova(SM1Model12)
+
+par(mfrow = c(2, 2))
+
+plot(SM1Model12)
+```
+
+\_
+
+### Number of Personnel vs Extinguish Time
+
+```{r}
+
+SM1Model13 <- lm(SM1$SUP_PER ~ SM1$Time.to.extinguish.or.under.control..minutes.)
+
+summary(SM1Model13)
+
+anova(SM1Model13)
+
+plot(SM1$Time.to.extinguish.or.under.control..minutes., SM1$SUP_PER, main = "Extinguish Time vs. Number of Personnel Municipal District", xlab = "Extinguish Time", ylab = "Number of Personnel", col = "blue", pch = 19)
+
+par(mfrow = c(2, 2))
+
+plot(SM1Model13)
+```
+
+```{r}
+
+SM1Model13 <- lm(SM1Scaled$SUP_PER ~ SM1Scaled$Time.to.extinguish.or.under.control..minutes.)
+
+summary(SM1Model13)
+
+anova(SM1Model13)
+
+# Extract coefficients
+betas <- coef(SM1Model13)
+
+# Means and SDs
+y_mean <- mean(SM1$SUP_PER)
+y_sd   <- sd(SM1$SUP_PER)
+x1_mean <- mean(SM1$Time.to.extinguish.or.under.control..minutes.)
+x1_sd   <- sd(SM1$Time.to.extinguish.or.under.control..minutes.)
+
+# Unscale coefficients
+beta1_unscaled <- betas["SM1Scaled$Time.to.extinguish.or.under.control..minutes."] * (y_sd / x1_sd)
+
+# Intercept
+intercept_unscaled <- y_mean - beta1_unscaled * x1_mean
+
+beta1_unscaled
+intercept_unscaled
+
+plot(SM1Scaled$Time.to.extinguish.or.under.control..minutes., SM1Scaled$SUP_PER, main = "Extinguish Time vs. Number of Personnel Municipal District", xlab = "Extinguish Time", ylab = "Number of Personnel", col = "blue", pch = 19)
+
+par(mfrow = c(2, 2))
+
+plot(SM1Model13)
+```
+
+\_
+
+### Number of Personnel vs Response Time
+
+```{r}
+
+SM1Model14 <- lm(SM1$SUP_PER ~ SM1$Response.Time..minutes.)
+
+summary(SM1Model14)
+
+anova(SM1Model14)
+
+plot(SM1$Response.Time..minutes., SM1$SUP_PER, main = "Response Time vs. Number of Personnel Municipal District", xlab = "Response Time", ylab = "Number of Personnel", col = "blue", pch = 19)
+
+par(mfrow = c(2, 2))
+
+plot(SM1Model14)
+```
+
+```{r}
+
+SM1Model14 <- lm(SM1Scaled$SUP_PER ~ SM1Scaled$Response.Time..minutes.)
+
+summary(SM1Model14)
+
+anova(SM1Model14)
+
+# Extract coefficients
+betas <- coef(SM1Model14)
+
+# Means and SDs
+y_mean <- mean(SM1$SUP_PER)
+y_sd   <- sd(SM1$SUP_PER)
+x1_mean <- mean(SM1$Response.Time..minutes.)
+x1_sd   <- sd(SM1$Response.Time..minutes.)
+
+# Unscale coefficients
+beta1_unscaled <- betas["SM1Scaled$Response.Time..minutes."] * (y_sd / x1_sd)
+
+# Intercept
+intercept_unscaled <- y_mean - beta1_unscaled * x1_mean
+
+beta1_unscaled
+intercept_unscaled
+
+plot(SM1Scaled$Response.Time..minutes., SM1Scaled$SUP_PER, main = "Response Time vs. Number of Personnel Municipal District", xlab = "Response Time", ylab = "Number of Personnel", col = "blue", pch = 19)
+
+par(mfrow = c(2, 2))
+
+plot(SM1Model14)
+```
+
+\_
+
+### Number of Personnel vs Both
+
+```{r}
+
+SM1Model15 <- lm(SM1Scaled$SUP_PER ~ SM1Scaled$Time.to.extinguish.or.under.control..minutes. + SM1Scaled$Response.Time..minutes.)
+
+summary(SM1Model15)
+
+anova(SM1Model15)
+
+par(mfrow = c(2, 2))
+
+plot(SM1Model15)
+```
+
+\_
+
+## District 1
+
+```{r}
+
+S1 <- simplified_data[simplified_data$stat_code == "S1",]
+
+S1Scaled <- S1
+
+S1Scaled$PROP_LOSS <- scale(S1$PROP_LOSS)
+S1Scaled$CONT_LOSS <- scale(S1$CONT_LOSS)
+S1Scaled$Total.Loss.... <- scale(S1$Total.Loss....)
+S1Scaled$Time.to.extinguish.or.under.control..minutes. <- scale(S1$Time.to.extinguish.or.under.control..minutes.)
+S1Scaled$Response.Time..minutes. <- scale(S1$Response.Time..minutes.)
+S1Scaled$PER_COST <- scale(S1$PER_COST)
+S1Scaled$SUP_PER <- scale(S1$SUP_PER)
+```
+
+### Property Loss vs Time to Extinguish
+
+```{r}
+
+S1Model1 <- lm(S1Scaled$PROP_LOSS ~ S1Scaled$Time.to.extinguish.or.under.control..minutes.)
+
+summary(S1Model1)
+
+anova(S1Model1)
+
+# Extract coefficients
+betas <- coef(S1Model1)
+
+# Means and SDs
+y_mean <- mean(S1$PROP_LOSS)
+y_sd   <- sd(S1$PROP_LOSS)
+x1_mean <- mean(S1$Time.to.extinguish.or.under.control..minutes.)
+x1_sd   <- sd(S1$Time.to.extinguish.or.under.control..minutes.)
+
+# Unscale coefficients
+beta1_unscaled <- betas["S1Scaled$Time.to.extinguish.or.under.control..minutes."] * (y_sd / x1_sd)
+
+# Intercept
+intercept_unscaled <- y_mean - beta1_unscaled * x1_mean
+
+beta1_unscaled
+intercept_unscaled
+
+plot(S1Scaled$Time.to.extinguish.or.under.control..minutes., S1Scaled$PROP_LOSS, main = "Extinguish Time vs. Property Loss District 1", xlab = "Extinguish Time", ylab = "Property Loss", col = "blue", pch = 19)
+
+par(mfrow = c(2, 2))
+
+plot(S1Model1)
+```
+
+The time to extinguish is significant with the property loss. The coefficient is 0.3834. This means that for every standard deviation increase, the property loss goes up 0.3834 standard deviations for the municipal district. The relationship is not linear for the residuals vs fitted. Only 5 points are far from the QQ plot line. The data is approximately normal. Scale location is inconsistent meaning that there is no standard variance in the data. Row 4 is a high-leverage point. (Change Analysis)
+
+```{r}
+
+S1Scaled_1 <- S1Scaled[-4,]
+
+S1Model1Transformed <- lm(S1Scaled_1$PROP_LOSS ~ log(S1Scaled_1$Time.to.extinguish.or.under.control..minutes. + 3))
+
+summary(S1Model1Transformed)
+
+anova(S1Model1Transformed)
+
+par(mfrow = c(2, 2))
+
+plot(S1Model1Transformed)
+```
+
+I did a log transformation plus 2 in order to avoid the zeroes and made the plots more linear. This increased the R^2^ and adjusted R^2^. The data is not linear. The data is approximately normal. (Change Analysis)
+
+```{r}
+
+par(mfrow = c(3, 3))
+
+hist(S1Scaled$Time.to.extinguish.or.under.control..minutes.)
+hist(S1Scaled$Response.Time..minutes.)
+hist(S1Scaled$PROP_LOSS)
+hist(S1Scaled$CONT_LOSS)
+hist(S1Scaled$Total.Loss....)
+hist(S1Scaled$PER_COST)
+hist(S1Scaled$SUP_PER)
+```
+
+Most variables are right-skewed. SUP_PER and Response time are the only exceptions. There is less data to work with in district 1.
+
+### Property Loss vs Response Time
+
+```{r}
+
+S1Model2 <- lm(S1Scaled$PROP_LOSS ~ S1Scaled$Response.Time..minutes.)
+
+summary(S1Model2)
+
+anova(S1Model2)
+
+# Extract coefficients
+betas <- coef(S1Model2)
+
+# Means and SDs
+y_mean <- mean(S1$PROP_LOSS)
+y_sd   <- sd(S1$PROP_LOSS)
+x1_mean <- mean(S1$Response.Time..minutes.)
+x1_sd   <- sd(S1$Response.Time..minutes.)
+
+# Unscale coefficients
+beta1_unscaled <- betas["S1Scaled$Response.Time..minutes."] * (y_sd / x1_sd)
+
+# Intercept
+intercept_unscaled <- y_mean - beta1_unscaled * x1_mean
+
+beta1_unscaled
+intercept_unscaled
+
+plot(S1Scaled$Response.Time..minutes., S1Scaled$PROP_LOSS, main = "Response Time vs. Property Loss District 1", xlab = "Response Time", ylab = "Property Loss", col = "blue", pch = 19)
+
+par(mfrow = c(2, 2))
+
+plot(S1Model2)
+```
+
+The response time is not significant with the property loss. For each standard deviation increase in the response time, the standard deviation decreases for the property loss by 0.2818. The data appears approximately linear. The data is not approximately normal. The data is approximately has standard variance. There are no high leverage points. No transformations will be done. (Change Analysis)
+
+### Property Loss vs Both
+
+```{r}
+
+S1Model3 <- lm(S1Scaled$PROP_LOSS ~ S1Scaled$Time.to.extinguish.or.under.control..minutes. + S1Scaled$Response.Time..minutes.)
+
+summary(S1Model3)
+
+anova(S1Model3)
+
+par(mfrow = c(2, 2))
+
+plot(S1Model3)
+```
+
+Like , the extinguish time is significant to the property loss, but the response time is not significant to the property loss. Every increased standard deviation for the extinguish time increases the standard deviation for property loss by 0.4016. Every increased standard deviation for the response time decreases the standard deviation for property loss by 0.3056. For the plots, it appears to be similar results for when only extinguish time was compared. (Change Analysis)
+
+```{r}
+
+S1Model2Transformed <- lm(S1Scaled_1$PROP_LOSS ~ log(S1Scaled_1$Time.to.extinguish.or.under.control..minutes. + 2) + log(S1Scaled_1$Response.Time..minutes. + 2))
+
+summary(S1Model2Transformed)
+
+anova(S1Model2Transformed)
+
+par(mfrow = c(2, 2))
+
+plot(S1Model2Transformed)
+```
+
+Log plus 3 transformation to both features appears to improve the linearity but still not linear. (Change Analysis)
+
+### Content Loss vs Extinguish Time
+
+```{r}
+
+S1Model4 <- lm(S1Scaled$CONT_LOSS ~ S1Scaled$Time.to.extinguish.or.under.control..minutes.)
+
+summary(S1Model4)
+
+anova(S1Model4)
+
+# Extract coefficients
+betas <- coef(S1Model4)
+
+# Means and SDs
+y_mean <- mean(S1$CONT_LOSS)
+y_sd   <- sd(S1$CONT_LOSS)
+x1_mean <- mean(S1$Time.to.extinguish.or.under.control..minutes.)
+x1_sd   <- sd(S1$Time.to.extinguish.or.under.control..minutes.)
+
+# Unscale coefficients
+beta1_unscaled <- betas["S1Scaled$Time.to.extinguish.or.under.control..minutes."] * (y_sd / x1_sd)
+
+# Intercept
+intercept_unscaled <- y_mean - beta1_unscaled * x1_mean
+
+beta1_unscaled
+intercept_unscaled
+
+plot(S1Scaled$Time.to.extinguish.or.under.control..minutes., S1Scaled$CONT_LOSS, main = "Extinguish Time vs. Content Loss District 1", xlab = "Extinguish Time", ylab = "Content Loss", col = "blue", pch = 19)
+
+par(mfrow = c(2, 2))
+
+plot(S1Model4)
+```
+
+Extinguish time is significant with content loss. Every increased standard deviation for the extinguish time increases the content loss by 0.8007 deviations. The data is non linear, no standard variance, and not normal. (Change Analysis)
+
+### Content Loss vs Response Time
+
+```{r}
+
+S1Model5 <- lm(S1Scaled$CONT_LOSS ~ S1Scaled$Response.Time..minutes.)
+
+summary(S1Model5)
+
+anova(S1Model5)
+
+# Extract coefficients
+betas <- coef(S1Model5)
+
+# Means and SDs
+y_mean <- mean(S1$CONT_LOSS)
+y_sd   <- sd(S1$CONT_LOSS)
+x1_mean <- mean(S1$Response.Time..minutes.)
+x1_sd   <- sd(S1$Response.Time..minutes.)
+
+# Unscale coefficients
+beta1_unscaled <- betas["S1Scaled$Response.Time..minutes."] * (y_sd / x1_sd)
+
+# Intercept
+intercept_unscaled <- y_mean - beta1_unscaled * x1_mean
+
+beta1_unscaled
+intercept_unscaled
+
+plot(S1Scaled$Response.Time..minutes., S1Scaled$CONT_LOSS, main = "Response Time vs. Content Loss District 1", xlab = "Response Time", ylab = "Content Loss", col = "blue", pch = 19)
+
+par(mfrow = c(2, 2))
+
+plot(S1Model5)
+```
+
+Response time is not significant with response time. An increased standard deviation in the response time decreases the content loss by 0.08175 standard deviations. The data is not linear and not normal, but the data has approximate standard variance. (Change Analysis)
+
+### Content Loss vs Both
+
+```{r}
+
+S1Model6 <- lm(S1Scaled$CONT_LOSS ~ S1Scaled$Time.to.extinguish.or.under.control..minutes. + S1Scaled$Response.Time..minutes.)
+
+summary(S1Model6)
+
+anova(S1Model6)
+
+par(mfrow = c(2, 2))
+
+plot(S1Model6)
+```
+
+Extinguish time is significant with content loss. Response time is not significant with content loss. Every increased standard deviation for extinguish time increases the content loss by 0.8084 standard deviations. Every increased standard deviation for response time decreases the content loss by 0.1297 standard deviations. The data is not linear, not normal, and has no standard variance. (Change Analysis)
+
+### Total Loss vs Extinguish Time
+
+```{r}
+
+S1Model7 <- lm(S1Scaled$Total.Loss.... ~ S1Scaled$Time.to.extinguish.or.under.control..minutes.)
+
+summary(S1Model7)
+
+anova(S1Model7)
+
+# Extract coefficients
+betas <- coef(S1Model7)
+
+# Means and SDs
+y_mean <- mean(S1$Total.Loss....)
+y_sd   <- sd(S1$Total.Loss....)
+x1_mean <- mean(S1$Time.to.extinguish.or.under.control..minutes.)
+x1_sd   <- sd(S1$Time.to.extinguish.or.under.control..minutes.)
+
+# Unscale coefficients
+beta1_unscaled <- betas["S1Scaled$Time.to.extinguish.or.under.control..minutes."] * (y_sd / x1_sd)
+
+# Intercept
+intercept_unscaled <- y_mean - beta1_unscaled * x1_mean
+
+beta1_unscaled
+intercept_unscaled
+
+plot(S1Scaled$Time.to.extinguish.or.under.control..minutes., S1Scaled$Total.Loss...., main = "Extinguish Time vs. Total Loss District 1", xlab = "Extinguish Time", ylab = "Total Loss", col = "blue", pch = 19)
+
+par(mfrow = c(2, 2))
+
+plot(S1Model7)
+```
+
+The extinguish time is significant with the total loss. Every standard deviation increase for the extinguish time increases the total loss by 0.4969 standard deviations. The data is not linear, not normal, and has no standard variance. (Change Analysis)
+
+### Total Loss vs Response Time
+
+```{r}
+
+S1Model8 <- lm(S1Scaled$Total.Loss.... ~ S1Scaled$Response.Time..minutes.)
+
+summary(S1Model8)
+
+anova(S1Model8)
+
+# Extract coefficients
+betas <- coef(S1Model8)
+
+# Means and SDs
+y_mean <- mean(S1$Total.Loss....)
+y_sd   <- sd(S1$Total.Loss....)
+x1_mean <- mean(S1$Response.Time..minutes.)
+x1_sd   <- sd(S1$Response.Time..minutes.)
+
+# Unscale coefficients
+beta1_unscaled <- betas["S1Scaled$Response.Time..minutes."] * (y_sd / x1_sd)
+
+# Intercept
+intercept_unscaled <- y_mean - beta1_unscaled * x1_mean
+
+beta1_unscaled
+intercept_unscaled
+
+plot(S1Scaled$Response.Time..minutes., S1Scaled$Total.Loss...., main = "Response Time vs. Total Loss District 1", xlab = "Response Time", ylab = "Total Loss", col = "blue", pch = 19)
+
+par(mfrow = c(2, 2))
+
+plot(S1Model8)
+```
+
+Response time is not significant with total loss. Every standard deviation increase for the response time decreases the total loss by 0.2558 standard deviations. The data is close to linear, has standard variance, and not normal. (Change Analysis)
+
+### Total Loss vs Both
+
+```{r}
+
+S1Model9 <- lm(S1Scaled$Total.Loss.... ~ S1Scaled$Time.to.extinguish.or.under.control..minutes. + S1Scaled$Response.Time..minutes.)
+
+summary(S1Model9)
+
+anova(S1Model9)
+
+par(mfrow = c(2, 2))
+
+plot(S1Model9)
+```
+
+The extinguish time is significant with the total loss, but the response time is not significant. Every standard deviation increase for the extinguish time increases the total loss by 0.5138 standard deviations. Every standard deviation increase for the response time decreases the total loss by 0.2863 standard deviations. The data is not linear, not normal, and no standard variance. (Change Analysis)
+
+### Personnel Cost vs Extinguish Time
+
+```{r}
+
+S1Model10 <- lm(S1Scaled$PER_COST ~ S1Scaled$Time.to.extinguish.or.under.control..minutes.)
+
+summary(S1Model10)
+
+anova(S1Model10)
+
+# Extract coefficients
+betas <- coef(S1Model10)
+
+# Means and SDs
+y_mean <- mean(S1$PER_COST)
+y_sd   <- sd(S1$PER_COST)
+x1_mean <- mean(S1$Time.to.extinguish.or.under.control..minutes.)
+x1_sd   <- sd(S1$Time.to.extinguish.or.under.control..minutes.)
+
+# Unscale coefficients
+beta1_unscaled <- betas["S1Scaled$Time.to.extinguish.or.under.control..minutes."] * (y_sd / x1_sd)
+
+# Intercept
+intercept_unscaled <- y_mean - beta1_unscaled * x1_mean
+
+beta1_unscaled
+intercept_unscaled
+
+plot(S1Scaled$Time.to.extinguish.or.under.control..minutes., S1Scaled$PER_COST, main = "Extinguish Time vs. Personnel Cost District 1", xlab = "Extinguish Time", ylab = "Personnel Cost", col = "blue", pch = 19)
+
+par(mfrow = c(2, 2))
+
+plot(S1Model10)
+```
+
+\_
+
+### Personnel Cost vs Response Time
+
+```{r}
+
+S1Model11 <- lm(S1Scaled$PER_COST ~ S1Scaled$Response.Time..minutes.)
+
+summary(S1Model11)
+
+anova(S1Model11)
+
+# Extract coefficients
+betas <- coef(S1Model11)
+
+# Means and SDs
+y_mean <- mean(S1$PER_COST)
+y_sd   <- sd(S1$PER_COST)
+x1_mean <- mean(S1$Response.Time..minutes.)
+x1_sd   <- sd(S1$Response.Time..minutes.)
+
+# Unscale coefficients
+beta1_unscaled <- betas["S1Scaled$Response.Time..minutes."] * (y_sd / x1_sd)
+
+# Intercept
+intercept_unscaled <- y_mean - beta1_unscaled * x1_mean
+
+beta1_unscaled
+intercept_unscaled
+
+plot(S1Scaled$Response.Time..minutes., S1Scaled$PER_COST, main = "Response Time vs. Personnel Cost District 1", xlab = "Response Time", ylab = "Personnel Cost", col = "blue", pch = 19)
+
+par(mfrow = c(2, 2))
+
+plot(S1Model11)
+```
+
+\_
+
+### Personnel Cost vs Both
+
+```{r}
+
+S1Model12 <- lm(S1Scaled$PER_COST ~ S1Scaled$Time.to.extinguish.or.under.control..minutes. + S1Scaled$Response.Time..minutes.)
+
+summary(S1Model12)
+
+anova(S1Model12)
+
+par(mfrow = c(2, 2))
+
+plot(S1Model12)
+```
+
+\_
+
+### Number of Personnel vs Extinguish Time
+
+```{r}
+
+S1Model13 <- lm(S1Scaled$SUP_PER ~ S1Scaled$Time.to.extinguish.or.under.control..minutes.)
+
+summary(S1Model13)
+
+anova(S1Model13)
+
+# Extract coefficients
+betas <- coef(S1Model13)
+
+# Means and SDs
+y_mean <- mean(S1$SUP_PER)
+y_sd   <- sd(S1$SUP_PER)
+x1_mean <- mean(S1$Time.to.extinguish.or.under.control..minutes.)
+x1_sd   <- sd(S1$Time.to.extinguish.or.under.control..minutes.)
+
+# Unscale coefficients
+beta1_unscaled <- betas["S1Scaled$Time.to.extinguish.or.under.control..minutes."] * (y_sd / x1_sd)
+
+# Intercept
+intercept_unscaled <- y_mean - beta1_unscaled * x1_mean
+
+beta1_unscaled
+intercept_unscaled
+
+plot(S1Scaled$Time.to.extinguish.or.under.control..minutes., S1Scaled$SUP_PER, main = "Extinguish Time vs. Number of Personnel District 1", xlab = "Extinguish Time", ylab = "Number of Personnel", col = "blue", pch = 19)
+
+par(mfrow = c(2, 2))
+
+plot(S1Model13)
+```
+
+\_
+
+### Number of Personnel vs Response Time
+
+```{r}
+
+S1Model14 <- lm(S1Scaled$SUP_PER ~ S1Scaled$Response.Time..minutes.)
+
+summary(S1Model14)
+
+anova(S1Model14)
+
+# Extract coefficients
+betas <- coef(S1Model14)
+
+# Means and SDs
+y_mean <- mean(S1$SUP_PER)
+y_sd   <- sd(S1$SUP_PER)
+x1_mean <- mean(S1$Response.Time..minutes.)
+x1_sd   <- sd(S1$Response.Time..minutes.)
+
+# Unscale coefficients
+beta1_unscaled <- betas["S1Scaled$Response.Time..minutes."] * (y_sd / x1_sd)
+
+# Intercept
+intercept_unscaled <- y_mean - beta1_unscaled * x1_mean
+
+beta1_unscaled
+intercept_unscaled
+
+plot(S1Scaled$Response.Time..minutes., S1Scaled$SUP_PER, main = "Response Time vs. Number of Personnel District 1", xlab = "Response Time", ylab = "Number of Personnel", col = "blue", pch = 19)
+
+par(mfrow = c(2, 2))
+
+plot(S1Model14)
+```
+
+\_
+
+### Number of Personnel vs Both
+
+```{r}
+
+S1Model15 <- lm(S1Scaled$SUP_PER ~ S1Scaled$Time.to.extinguish.or.under.control..minutes. + S1Scaled$Response.Time..minutes.)
+
+summary(S1Model15)
+
+anova(S1Model15)
+
+par(mfrow = c(2, 2))
+
+plot(S1Model15)
+```
+
+\_
+
+#Jackson
+#Distrcit S2 & S16
+
+```{r}
+S2 <- simplified_data[simplified_data$stat_code == "S2",]
+
+S2Scaled <- S2
+
+S2Scaled$PROP_LOSS <- scale(S2$PROP_LOSS)
+S2Scaled$CONT_LOSS <- scale(S2$CONT_LOSS)
+S2Scaled$Total.Loss.... <- scale(S2$Total.Loss....)
+S2Scaled$Time.to.extinguish.or.under.control..minutes. <- scale(S2$Time.to.extinguish.or.under.control..minutes.)
+S2Scaled$Response.Time..minutes. <- scale(S2$Response.Time..minutes.)
+S2Scaled$PER_COST <- scale(S2$PER_COST)
+S2Scaled$SUP_PER <- scale(S2$SUP_PER)
+
+```
+
+```{r}
+S2Model1 <- lm(S2Scaled$PROP_LOSS ~ S2Scaled$Time.to.extinguish.or.under.control..minutes.)
+summary(S2Model1)
+anova(S2Model1)
+plot(S2Model1)
+
+plot(S2Scaled$Time.to.extinguish.or.under.control..minutes., S2Scaled$PROP_LOSS, main = "Extinguish Time vs. Property Loss S2", xlab = "Extinguish Time", ylab = "Property Loss", col = "blue", pch = 19)
+
+```
+
+
+```{r}
+S2Model2 <- lm(S2Scaled$PROP_LOSS ~ S2Scaled$Response.Time..minutes.)
+summary(S2Model2)
+anova(S2Model2)
+plot(S2Model2)
+
+plot(S2Scaled$Response.Time..minutes., S2Scaled$PROP_LOSS, main = "Response Time vs. Property Loss S2", xlab = "Response Time", ylab = "Property Loss", col = "blue", pch = 19)
+
+```
+
+
+```{r}
+S2Model3 <- lm(S2Scaled$PROP_LOSS ~ S2Scaled$Time.to.extinguish.or.under.control..minutes. + S2Scaled$Response.Time..minutes.)
+summary(S2Model3)
+anova(S2Model3)
+plot(S2Model3)
+
+```
+
+
+```{r}
+S2Model4 <- lm(S2Scaled$CONT_LOSS ~ S2Scaled$Time.to.extinguish.or.under.control..minutes.)
+summary(S2Model4)
+anova(S2Model4)
+plot(S2Model4)
+
+plot(S2Scaled$Time.to.extinguish.or.under.control..minutes., S2Scaled$CONT_LOSS, main = "Extinguish Time vs. Content Loss S2", xlab = "Extinguish Time", ylab = "Content Loss", col = "blue", pch = 19)
+
+```
+
+
+```{r}
+S2Model5 <- lm(S2Scaled$CONT_LOSS ~ S2Scaled$Response.Time..minutes.)
+summary(S2Model5)
+anova(S2Model5)
+plot(S2Model5)
+
+plot(S2Scaled$Response.Time..minutes., S2Scaled$CONT_LOSS, main = "Response Time vs. Content Loss S2", xlab = "Response Time", ylab = "Content Loss", col = "blue", pch = 19)
+
+```
+
+
+```{r}
+S2Model6 <- lm(S2Scaled$CONT_LOSS ~ S2Scaled$Time.to.extinguish.or.under.control..minutes. + S2Scaled$Response.Time..minutes.)
+summary(S2Model6)
+anova(S2Model6)
+plot(S2Model6)
+
+```
+
+
+```{r}
+hist(S2Scaled$Time.to.extinguish.or.under.control..minutes.)
+hist(S2Scaled$Response.Time..minutes.)
+hist(S2Scaled$PROP_LOSS)
+hist(S2Scaled$CONT_LOSS)
+hist(S2Scaled$Total.Loss....)
+hist(S2Scaled$PER_COST)
+hist(S2Scaled$SUP_PER)
+
+```
+
+```{r}
+S16 <- simplified_data[simplified_data$stat_code == "S16",]
+
+S16Scaled <- S16
+
+S16Scaled$PROP_LOSS <- scale(S16$PROP_LOSS)
+S16Scaled$CONT_LOSS <- scale(S16$CONT_LOSS)
+S16Scaled$Total.Loss.... <- scale(S16$Total.Loss....)
+S16Scaled$Time.to.extinguish.or.under.control..minutes. <- scale(S16$Time.to.extinguish.or.under.control..minutes.)
+S16Scaled$Response.Time..minutes. <- scale(S16$Response.Time..minutes.)
+S16Scaled$PER_COST <- scale(S16$PER_COST)
+S16Scaled$SUP_PER <- scale(S16$SUP_PER)
+
+```
+
+
+```{r}
+S16Model1 <- lm(S16Scaled$PROP_LOSS ~ S16Scaled$Time.to.extinguish.or.under.control..minutes.)
+summary(S16Model1)
+anova(S16Model1)
+plot(S16Model1)
+
+plot(S16Scaled$Time.to.extinguish.or.under.control..minutes., S16Scaled$PROP_LOSS, main = "Extinguish Time vs. Property Loss S16", xlab = "Extinguish Time", ylab = "Property Loss", col = "blue", pch = 19)
+
+```
+
+
+```{r}
+S16Model2 <- lm(S16Scaled$PROP_LOSS ~ S16Scaled$Response.Time..minutes.)
+summary(S16Model2)
+anova(S16Model2)
+plot(S16Model2)
+
+plot(S16Scaled$Response.Time..minutes., S16Scaled$PROP_LOSS, main = "Response Time vs. Property Loss S16", xlab = "Response Time", ylab = "Property Loss", col = "blue", pch = 19)
+
+```
+
+
+```{r}
+S16Model3 <- lm(S16Scaled$PROP_LOSS ~ S16Scaled$Time.to.extinguish.or.under.control..minutes. + S16Scaled$Response.Time..minutes.)
+summary(S16Model3)
+anova(S16Model3)
+plot(S16Model3)
+
+```
+
+
+```{r}
+S16Model4 <- lm(S16Scaled$CONT_LOSS ~ S16Scaled$Time.to.extinguish.or.under.control..minutes.)
+summary(S16Model4)
+anova(S16Model4)
+plot(S16Model4)
+
+plot(S16Scaled$Time.to.extinguish.or.under.control..minutes., S16Scaled$CONT_LOSS, main = "Extinguish Time vs. Content Loss S16", xlab = "Extinguish Time", ylab = "Content Loss", col = "blue", pch = 19)
+
+```
+
+
+```{r}
+S16Model5 <- lm(S16Scaled$CONT_LOSS ~ S16Scaled$Response.Time..minutes.)
+summary(S16Model5)
+anova(S16Model5)
+plot(S16Model5)
+
+plot(S16Scaled$Response.Time..minutes., S16Scaled$CONT_LOSS, main = "Response Time vs. Content Loss S16", xlab = "Response Time", ylab = "Content Loss", col = "blue", pch = 19)
+
+```
+
+
+```{r}
+S16Model6 <- lm(S16Scaled$CONT_LOSS ~ S16Scaled$Time.to.extinguish.or.under.control..minutes. + S16Scaled$Response.Time..minutes.)
+summary(S16Model6)
+anova(S16Model6)
+plot(S16Model6)
+
+```
+
+
+```{r}
+hist(S16Scaled$Time.to.extinguish.or.under.control..minutes.)
+hist(S16Scaled$Response.Time..minutes.)
+hist(S16Scaled$PROP_LOSS)
+hist(S16Scaled$CONT_LOSS)
+hist(S16Scaled$Total.Loss....)
+hist(S16Scaled$PER_COST)
+hist(S16Scaled$SUP_PER)
+
+```
+

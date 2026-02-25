@@ -1,0 +1,16 @@
+---
+title: "Fire_Department_Capstone_R"
+author: "Cameron_Vinson;Joey_Sanchez;Jackson_Griffin;An_Nguyen"
+date: "2024-12-03"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+
+# Libraries
+```
+
+```{r}
+data = read.csv("SU-Cleaned-Data-for-Chief-Frampton.csv")
+```
